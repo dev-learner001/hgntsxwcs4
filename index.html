@@ -4761,14 +4761,31 @@ launch();
 </script>
 
 <script>
-/* 瘦身版：BGM 来自同目录 bgm.mp3，加载完成且页面就绪后自动喂给“选音乐”逻辑 */
+/* 瘦身版：BGM 来自同目录 bgm.mp3；音乐没就绪前「点亮烟花」置灰提示，就绪后自动恢复（保证第一次点击就有声） */
 (function(){
   var BGM_NAME = '寂寞烟火 0.8x · 跨年的烟火';
-  var buf = null, done = false;
+  var buf = null, done = false, locked = false;
+  var playBtn = document.getElementById('play');
+  var toastEl = document.getElementById('toast');
+  function lockPlay(){
+    if (!playBtn) return;
+    locked = true;
+    playBtn.disabled = true;
+    playBtn.style.opacity = '0.45';
+    if (toastEl) toastEl.textContent = '音乐加载中，马上就好…';
+  }
+  function unlockPlay(){
+    if (!playBtn || !locked) return;
+    locked = false;
+    playBtn.disabled = false;
+    playBtn.style.opacity = '';
+    if (toastEl && toastEl.textContent.indexOf('音乐加载中') === 0) toastEl.textContent = '';
+  }
   function install(){
     try{
       var input = document.getElementById('localFile');
       if (!buf || !input || typeof input.onchange !== 'function' || document.body.dataset.view !== 'home') return false;
+      unlockPlay();
       var file = new File([buf], BGM_NAME + '.mp3', { type: 'audio/mpeg' });
       var dt = new DataTransfer();
       dt.items.add(file);
@@ -4782,7 +4799,14 @@ launch();
     if (install()) { done = true; return; }
     if ((tries || 0) < 900) setTimeout(function(){ tryInstall((tries || 0) + 1); }, 100);
   }
-  fetch('bgm.mp3').then(function(r){ return r.arrayBuffer(); }).then(function(ab){ buf = ab; tryInstall(0); }).catch(function(){});
+  function load(n){
+    fetch('bgm.mp3').then(function(r){ if(!r.ok) throw new Error('http'); return r.arrayBuffer(); })
+      .then(function(ab){ buf = ab; tryInstall(0); })
+      .catch(function(){ if (n < 2) setTimeout(function(){ load(n + 1); }, 2000); else unlockPlay(); });
+  }
+  lockPlay();
+  setTimeout(unlockPlay, 45000);
+  load(0);
 })();
 </script>
 </body>
